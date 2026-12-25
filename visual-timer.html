@@ -61,7 +61,7 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appear
         <g id="ticks"></g>
         <circle class="face" cx="50" cy="50" r="43" fill="var(--dial)"/>
         <path id="fill" fill="var(--red)" d=""/>
-        <line x1="50" y1="50" x2="50" y2="7" stroke="var(--ink)" stroke-width=".8"/>
+        <polygon id="hand" points="48.8,50 49.75,8 50.25,8 51.2,50" fill="var(--ink)"/>
       </svg>
     <button id="go" type="button">시작</button>
   </div>
@@ -147,6 +147,8 @@ for (let i = 0; i < 60; i++) {
 function draw() {
   const e = elapsed();
   $('fill').setAttribute('d', wedge(e / total));
+  // 바늘은 빨간 영역의 끝을 따라 돌고, 끝나면 12시로 돌아옵니다.
+  $('hand').setAttribute('transform', `rotate(${e / total * 360} 50 50)`);
   const s = Math.ceil((total - e) / 1000);
   $('time').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
