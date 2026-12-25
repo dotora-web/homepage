@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>비주얼 타이머</title>
+<meta name="claude:search" content="선택한 시간이 원 한 바퀴가 되어 빨간색으로 채워지는 비주얼 타이머. 30초부터 15분까지의 버튼이나 직접 입력(최대 60분)으로 시간을 정하고 시작, 일시정지, 계속, 초기화를 할 수 있다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;700&display=swap">
+<style>
+/* 기기 한 대 모양의 패널: 남은 시간, 초기화, 눈금 다이얼, 시간 버튼 3x2, 직접 입력 */
+:root{--bg:#dfe2e7;--panel:#f4f5f7;--key:#fff;--key2:#f0f1f4;--edge:#c3c8d1;--fg:#20242c;--muted:#7a818e;--red:#e8493f;--red2:#cf362d;--redge:#9f2a23;--dial:#fff;--ink:#2a2f39;--shadow:rgba(32,36,44,.16)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101217;--panel:#1b1e25;--key:#313642;--key2:#282c36;--edge:#0b0d11;--fg:#eef0f4;--muted:#969dab;--shadow:rgba(0,0,0,.45);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101217;--panel:#1b1e25;--key:#313642;--key2:#282c36;--edge:#0b0d11;--fg:#eef0f4;--muted:#969dab;--shadow:rgba(0,0,0,.45);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:Manrope,system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.wrap{padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:360px;margin:0 auto;padding:24px 22px;background:var(--panel);border-radius:36px;box-shadow:0 24px 48px var(--shadow),0 2px 6px var(--shadow);display:flex;flex-direction:column;align-items:center;gap:14px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:linear-gradient(var(--key),var(--key2));border-radius:16px;font-weight:700;box-shadow:0 4px 0 var(--edge),0 8px 14px var(--shadow),inset 0 1px 0 rgba(255,255,255,.14);transition:transform .07s,box-shadow .07s;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--edge),0 2px 4px var(--shadow)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #4c86f7;outline-offset:2px}
+#time{font-size:68px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#reset{padding:7px 22px;border-radius:99px;font-size:13px;color:var(--muted)}
+.dial{position:relative;width:100%;aspect-ratio:1}
+.dial svg{width:100%;height:100%;display:block;overflow:visible}
+#ticks line{stroke:var(--muted);stroke-width:.45;stroke-linecap:round;opacity:.55}
+#ticks line.major{stroke:var(--fg);stroke-width:.9;opacity:.8}
+.face{filter:drop-shadow(0 2px 3px var(--shadow))}
+#go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:31%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#fff,#e6e8ed);color:#2a2f39;font-size:18px;box-shadow:0 6px 0 #b9bec8,0 12px 22px rgba(0,0,0,.26),inset 0 0 0 5px #fff}
+#go:active:not(:disabled){transform:translate(-50%,calc(-50% + 4px));box-shadow:0 2px 0 #b9bec8,0 4px 8px rgba(0,0,0,.26),inset 0 0 0 5px #eceef2}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%}
+.grid button{aspect-ratio:1;font-size:13px;color:var(--muted)}
+.grid b{font-size:28px;font-weight:500;color:var(--fg);margin-right:1px}
+button[aria-pressed="true"]{background:linear-gradient(var(--red),var(--red2));color:#fff;box-shadow:0 4px 0 var(--redge),0 8px 14px var(--shadow),inset 0 1px 0 rgba(255,255,255,.3)}
+.grid button[aria-pressed="true"],.grid button[aria-pressed="true"] b{color:#fff}
+button[aria-pressed="true"]:active:not(:disabled){box-shadow:0 1px 0 var(--redge)}
+button[aria-pressed="true"]:disabled{opacity:.75}
+#manual{width:100%;padding:13px;font-size:14px}
+form{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:28px;height:36px;border-radius:10px;font-size:17px;padding:0}
+.step label{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--muted)}
+input{width:38px;height:36px;padding:0;text-align:center;background:var(--dial);color:#2a2f39;border:0;border-radius:9px;font-size:17px;box-shadow:inset 0 2px 5px rgba(0,0,0,.18);appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#apply{padding:9px 10px;border-radius:10px;font-size:13px;white-space:nowrap}
+#msg{margin:-4px 0 0;text-align:center;color:var(--muted);min-height:1.4em;font-size:13px}
+@media (max-width:370px){main{padding:20px 14px}form{flex-wrap:wrap;justify-content:center}}
+</style>
+</head>
+<body>
+<div class="wrap"><main>
+  <div id="time" role="timer" aria-label="남은 시간">03:00</div>
+  <button id="reset" type="button" disabled>초기화</button>
+  <div class="dial">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g id="ticks"></g>
+        <circle class="face" cx="50" cy="50" r="43" fill="var(--dial)"/>
+        <path id="fill" fill="var(--red)" d=""/>
+        <line x1="50" y1="50" x2="50" y2="7" stroke="var(--ink)" stroke-width=".8"/>
+      </svg>
+    <button id="go" type="button">시작</button>
+  </div>
+  <div class="grid" role="group" aria-label="시간 선택">
+    <button type="button" data-s="30"><b>30</b>초</button>
+    <button type="button" data-s="60"><b>1</b>분</button>
+    <button type="button" data-s="180"><b>3</b>분</button>
+    <button type="button" data-s="300"><b>5</b>분</button>
+    <button type="button" data-s="600"><b>10</b>분</button>
+    <button type="button" data-s="900"><b>15</b>분</button>
+  </div>
+  <button id="manual" type="button" aria-pressed="false" aria-expanded="false">직접 입력</button>
+  <form id="form" hidden novalidate>
+    <div class="step">
+      <button type="button" data-for="min" data-d="-1" aria-label="분 1분 줄이기">−</button>
+      <label><input id="min" type="number" min="0" max="60" step="1" inputmode="numeric" placeholder="0">분</label>
+      <button type="button" data-for="min" data-d="1" aria-label="분 1분 늘리기">+</button>
+    </div>
+    <div class="step">
+      <button type="button" data-for="sec" data-d="-10" aria-label="초 10초 줄이기">−</button>
+      <label><input id="sec" type="number" min="0" max="59" step="10" inputmode="numeric" placeholder="0">초</label>
+      <button type="button" data-for="sec" data-d="10" aria-label="초 10초 늘리기">+</button>
+    </div>
+    <button id="apply" type="submit">적용</button>
+  </form>
+  <p id="msg" aria-live="polite"></p>
+</main></div>
+<script>
+const $ = id => document.getElementById(id);
+const presets = [...document.querySelectorAll('[data-s]')];
+let total = 180000, done = 0, startedAt = 0, state = 'idle', custom = false, frame = 0, lock = null;
+
+const elapsed = () => state === 'running' ? Math.min(total, done + Date.now() - startedAt) : done;
+
+// 12시(50,7)에서 시계방향으로 f(0~1)만큼 채우는 부채꼴
+function wedge(f) {
+  if (f <= 0) return '';
+  if (f >= 1) return 'M50 7A43 43 0 1 1 50 93A43 43 0 1 1 50 7Z';
+  const a = f * 2 * Math.PI;
+  return `M50 50L50 7A43 43 0 ${f > 0.5 ? 1 : 0} 1 ${50 + 43 * Math.sin(a)} ${50 - 43 * Math.cos(a)}Z`;
+}
+
+// 다이얼 바깥 눈금 60개
+for (let i = 0; i < 60; i++) {
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  const major = i % 5 === 0;
+  Object.entries({x1: 50, x2: 50, y1: major ? 1 : 2, y2: 4.5, transform: `rotate(${i * 6} 50 50)`, class: major ? 'major' : ''})
+    .forEach(([k, v]) => t.setAttribute(k, v));
+  $('ticks').append(t);
+}
+
+function draw() {
+  const e = elapsed();
+  $('fill').setAttribute('d', wedge(e / total));
+  const s = Math.ceil((total - e) / 1000);
+  $('time').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+function ui() {
+  const busy = state === 'running' || state === 'paused';
+  $('go').textContent = state === 'running' ? '일시정지' : state === 'paused' ? '계속' : '시작';
+  $('reset').disabled = state === 'idle';
+  presets.forEach(b => {
+    b.disabled = busy;
+    b.setAttribute('aria-pressed', !custom && +b.dataset.s * 1000 === total);
+  });
+  $('manual').setAttribute('aria-pressed', custom);
+  [$('manual'), $('min'), $('sec'), $('apply'), ...document.querySelectorAll('[data-d]')].forEach(el => el.disabled = busy);
+  draw();
+}
+
+async function wake(on) {
+  try {
+    if (on && !lock) {
+      const l = await navigator.wakeLock.request('screen');
+      if (state !== 'running' || lock) return l.release();
+      lock = l;
+      l.addEventListener('release', () => { if (lock === l) lock = null; });
+    } else if (!on && lock) {
+      const l = lock; lock = null; await l.release();
+    }
+  } catch (err) {}
+}
+
+function tick() {
+  if (state !== 'running') return;
+  if (elapsed() >= total) {
+    done = total; state = 'finished'; wake(false); ui();
+    $('msg').textContent = '시간이 끝났어요.';
+    return;
+  }
+  draw();
+  frame = requestAnimationFrame(tick);
+}
+
+function reset() {
+  cancelAnimationFrame(frame);
+  state = 'idle'; done = 0; wake(false);
+  $('msg').textContent = '';
+  ui();
+}
+
+$('go').onclick = () => {
+  if (state === 'running') {
+    done = elapsed(); cancelAnimationFrame(frame);
+    state = done >= total ? 'finished' : 'paused';
+    wake(false); ui();
+  } else {
+    if (state === 'finished') done = 0;
+    startedAt = Date.now(); state = 'running';
+    $('msg').textContent = '';
+    wake(true); ui(); tick();
+  }
+};
+$('reset').onclick = reset;
+
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+  const input = $(b.dataset.for);
+  const next = Math.max(0, (Number(input.value) || 0) + Number(b.dataset.d));
+  if (next <= Number(input.max)) input.value = next;
+});
+// iOS에서 :active(눌림 효과)가 보이도록
+document.addEventListener('touchstart', () => {}, {passive: true});
+
+presets.forEach(b => b.onclick = () => {
+  total = +b.dataset.s * 1000; custom = false;
+  $('form').hidden = true; $('manual').setAttribute('aria-expanded', false);
+  reset();
+});
+
+$('manual').onclick = () => {
+  $('form').hidden = !$('form').hidden;
+  $('manual').setAttribute('aria-expanded', !$('form').hidden);
+  $('msg').textContent = '';
+  if (!$('form').hidden) { $('min').focus(); $('form').scrollIntoView({block: 'nearest'}); }
+};
+
+$('form').onsubmit = ev => {
+  ev.preventDefault();
+  const m = Number($('min').value), s = Number($('sec').value), t = m * 60 + s;
+  const ok = Number.isInteger(m) && Number.isInteger(s) && m >= 0 && s >= 0 && s <= 59 && t >= 1 && t <= 3600
+    && !$('min').validity.badInput && !$('sec').validity.badInput;
+  if (!ok) { $('msg').textContent = '1초부터 60분까지 입력해 주세요. 초는 0~59입니다.'; return; }
+  total = t * 1000; custom = true;
+  reset();
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state === 'running') wake(true);
+});
+ui();
+</script>
+
+</body>
+</html>
