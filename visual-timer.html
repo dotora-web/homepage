@@ -90,7 +90,38 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appear
 <script>
 const $ = id => document.getElementById(id);
 const presets = [...document.querySelectorAll('[data-s]')];
-let total = 180000, done = 0, startedAt = 0, state = 'idle', custom = false, frame = 0, lock = null;
+let total = 180000, done = 0, startedAt = 0, state = 'idle', custom = false, frame = 0, lock = null, alarm = 0, audio = null;
+
+// 소리는 버튼을 누를 때 준비해야 브라우저가 재생을 허용합니다.
+function prepareSound() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume();
+  } catch (err) {}
+}
+
+// "딩동" 두 음을 두 번 울립니다.
+function dingdong() {
+  if (!audio) return;
+  const now = audio.currentTime + 0.05;
+  [[0, 659.25], [0.5, 523.25], [1.6, 659.25], [2.1, 523.25]].forEach(([at, hz]) => {
+    const osc = audio.createOscillator(), gain = audio.createGain(), t = now + at;
+    osc.frequency.value = hz;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 1);
+  });
+}
+
+function finish() {
+  cancelAnimationFrame(frame); clearTimeout(alarm);
+  done = total; state = 'finished'; wake(false); ui();
+  $('msg').textContent = '시간이 끝났어요.';
+  dingdong();
+}
 
 const elapsed = () => state === 'running' ? Math.min(total, done + Date.now() - startedAt) : done;
 
@@ -146,17 +177,13 @@ async function wake(on) {
 
 function tick() {
   if (state !== 'running') return;
-  if (elapsed() >= total) {
-    done = total; state = 'finished'; wake(false); ui();
-    $('msg').textContent = '시간이 끝났어요.';
-    return;
-  }
+  if (elapsed() >= total) { finish(); return; }
   draw();
   frame = requestAnimationFrame(tick);
 }
 
 function reset() {
-  cancelAnimationFrame(frame);
+  cancelAnimationFrame(frame); clearTimeout(alarm);
   state = 'idle'; done = 0; wake(false);
   $('msg').textContent = '';
   ui();
@@ -164,14 +191,16 @@ function reset() {
 
 $('go').onclick = () => {
   if (state === 'running') {
-    done = elapsed(); cancelAnimationFrame(frame);
+    done = elapsed(); cancelAnimationFrame(frame); clearTimeout(alarm);
     state = done >= total ? 'finished' : 'paused';
     wake(false); ui();
   } else {
     if (state === 'finished') done = 0;
     startedAt = Date.now(); state = 'running';
     $('msg').textContent = '';
-    wake(true); ui(); tick();
+    prepareSound(); wake(true); ui(); tick();
+    // 다른 탭을 보고 있어도 종료 시각에 알림이 울리도록 예약
+    alarm = setTimeout(() => { if (state === 'running') finish(); }, total - done);
   }
 };
 $('reset').onclick = reset;
